@@ -280,3 +280,31 @@ describe(aresCmd + ' negative TC', function() {
         });
     });
 });
+
+describe(aresCmd + ' argument validation', function() {
+    const script = `
+        const launcher = require('./lib/launch');
+        launcher.launch = launcher.close = () => console.log('called launcher');
+        process.argv = ['node', 'ares-launch', ...JSON.parse(process.argv[1])];
+        require('./bin/ares-launch');
+    `;
+
+    function run(args) {
+        return require('child_process').spawnSync(process.execPath, ['-e', script, JSON.stringify(args)], {
+            cwd: path.resolve(__dirname, '../..'), encoding: 'utf8'
+        });
+    }
+
+    it('Does not contact the launcher after reporting invalid arguments', function() {
+        const valid = run(['com.example.app']);
+        expect(valid.status).toBe(0);
+        expect(valid.stdout).toContain('called launcher');
+
+        for (const args of [['-c'], ['-p', 'key=value'], ['one', 'two'], ['--display', 'invalid', 'com.example.app']]) {
+            const result = run(args);
+            expect(result.status).not.toBeNull();
+            expect(result.status).not.toBe(0);
+            expect(result.stdout).not.toContain('called launcher');
+        }
+    });
+});

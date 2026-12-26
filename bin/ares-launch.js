@@ -98,13 +98,11 @@ const options = {
     },
     appId = argv.argv.remain[0];
 
-if (argv.argv.remain.length > 1) {
-    finish("Please check arguments");
-}
-
 let op,
     params = {};
-if (argv.help || argv['hidden-help']) {
+if (argv.argv.remain.length > 1) {
+    finish("Please check arguments");
+} else if (argv.help || argv['hidden-help']) {
     showUsage(argv['hidden-help']);
     cliControl.end();
 } else if (argv.close) {
@@ -122,7 +120,13 @@ if (argv.help || argv['hidden-help']) {
     op = launch;
 }
 
-if (op) {
+const needsApp = op === launch || op === launchHostedApp || op === close;
+if (needsApp && !appId) {
+    showUsage();
+    cliControl.end(-1);
+} else if (needsApp && argv.display !== undefined && isNaN(Number(argv.display))) {
+    finish(errHndl.getErrMsg("INVALID_DISPLAY"));
+} else if (op) {
     version.checkNodeVersion(function() {
         async.series([
             op.bind(this)
@@ -146,10 +150,6 @@ function launch() {
     const pkgId = appId;
     params = getParams();
     log.info("launch()", "pkgId:", pkgId);
-    if (!pkgId) {
-        showUsage();
-        cliControl.end(-1);
-    }
     launchLib.launch(options, pkgId, params, finish);
 }
 
@@ -186,10 +186,6 @@ function getParams() {
         }
     });
 
-    if (argv.display !== undefined && isNaN(Number(argv.display))) {
-        return finish(errHndl.getErrMsg("INVALID_DISPLAY"));
-    }
-
     log.info("getParams()", "params:", JSON.stringify(params));
     return params;
 }
@@ -198,10 +194,6 @@ function close() {
     const pkgId = appId;
     params = getParams();
     log.info("close()", "pkgId:", pkgId);
-    if (!pkgId) {
-        showUsage();
-        cliControl.end(-1);
-    }
     launchLib.close(options, pkgId, params, finish);
 }
 
